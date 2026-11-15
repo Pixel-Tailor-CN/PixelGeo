@@ -4,7 +4,7 @@ on:
     tags:
       - 'v*'
 env:
-  AAB_DIR: "composeApp/build/outputs/bundle/release"
+  AAB_DIR: "androidApp/build/outputs/bundle/release"
   SIGN_KEY_STORE_FILE: "/tmp/key.jks"
 jobs:
   build-android:
@@ -35,7 +35,7 @@ jobs:
           SIGN_KEY_STORE_FILE: "/tmp/key.jks"
         run: |
           ./gradlew composeApp:updateAppleBuildVersion
-          ./gradlew :composeApp:bundleRelease
+          ./gradlew :androidApp:bundleRelease
       - name: 安装工具
         run: |
           BUNDLETOOL_VERSION=1.17.2
@@ -43,7 +43,7 @@ jobs:
       - name: 生成 Universal APK
         run: |
           mkdir -p apk-output
-          AAB_FILE="${{ env.AAB_DIR }}/composeApp-release.aab"
+          AAB_FILE="${{ env.AAB_DIR }}/androidApp-release.aab"
           FILENAME="PixelGeo-${GITHUB_REF_NAME}"
           java -jar bundletool.jar build-apks \
             --bundle="$AAB_FILE" \

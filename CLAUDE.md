@@ -18,10 +18,10 @@ repository.
 
 ```bash
 # 调试包
-./gradlew :composeApp:assembleDebug
+./gradlew :androidApp:assembleDebug
 
 # 正式包（需在 local.properties 中配置签名）
-./gradlew :composeApp:assembleRelease
+./gradlew :androidApp:assembleRelease
 ```
 
 **iOS：** 在 Xcode 中打开 `iosApp/` 目录后运行，或使用 IDE 运行配置。
@@ -108,4 +108,4 @@ interface UserPreferencesRepository {
 ## 版本号规则
 
 `versionCode` 由 git 提交数自动计算，`versionName` 取短 commit hash，逻辑在
-`composeApp/build.gradle.kts` 中。
+`androidApp/build.gradle.kts` 与 `composeApp/build.gradle.kts` 中。

@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.androidKotlinMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
@@ -16,19 +16,18 @@ val gitVersionCode: Int = providers.exec {
         "--count"
     )
 }.standardOutput.asText.get().trim().toInt()
-val gitVersionName: String =
-    providers.exec {
-        commandLine(
-            "git",
-            "rev-parse",
-            "--short=8",
-            "HEAD"
-        )
-    }.standardOutput.asText.get().trim()
 val appVersionName = libs.versions.app.version.get()
 
 kotlin {
-    androidTarget {
+    android {
+        namespace = "$packageName.compose"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+
+        androidResources {
+            enable = true
+        }
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)
         }
@@ -42,9 +41,8 @@ kotlin {
 
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
-    
+
     listOf(
-        iosX64(),
         iosArm64(),
         iosSimulatorArm64()
     ).forEach { iosTarget ->
@@ -54,13 +52,11 @@ kotlin {
             binaryOption("bundleId", "$packageName.ComposeApp")
         }
     }
-    
+
     sourceSets {
         androidMain.dependencies {
-            implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
             implementation(libs.play.services.location)
-            implementation(libs.androidx.core.splashscreen)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -81,44 +77,6 @@ kotlin {
     }
 }
 
-android {
-    namespace = packageName
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-
-    defaultConfig {
-        applicationId = packageName
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = gitVersionCode
-        versionName = appVersionName
-    }
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-            excludes += "THIRD-PARTY.txt"
-        }
-    }
-    signingConfigs {
-        create("sign")
-    }
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
-        }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-    @Suppress("UnstableApiUsage")
-    androidResources {
-        localeFilters.add("zh-rCN")
-    }
-}
-
-dependencies {
-}
-
 tasks.register("updateAppleBuildVersion") {
     doLast {
         val configTemplate = rootProject.file("iosApp/Configuration/Config.xcconfig.template")
@@ -131,5 +89,3 @@ tasks.register("updateAppleBuildVersion") {
         println("Updated Config.xcconfig with version $appVersionName (Build $gitVersionCode)")
     }
 }
-
-apply(from = rootProject.file("signing.gradle"))

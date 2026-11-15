@@ -7,7 +7,6 @@ import android.content.Intent
 import androidx.compose.ui.text.AnnotatedString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import vip.mystery0.pixel.geo.R
 
 // Android 实现：通过系统 Intent.ACTION_SEND 弹出分享面板
 actual fun shareText(text: String) {
@@ -34,6 +33,7 @@ actual fun copyToClipboard(text: AnnotatedString) {
         val ctx: Context by inject()
     }.ctx
     val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clipData = ClipData.newPlainText(context.getString(R.string.app_name), text)
+    val label = context.applicationInfo.loadLabel(context.packageManager)
+    val clipData = ClipData.newPlainText(label, text)
     clipboardManager.setPrimaryClip(clipData)
 }
