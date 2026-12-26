@@ -1,75 +1,94 @@
 # 原点罗盘 (Pixel Geo)
 
 <p align="center">
-  <img src="composeApp/src/androidMain/ic_launcher-playstore.png" width="200" alt="Pixel Meter Logo"/>
+  <img src="androidApp/src/main/ic_launcher-playstore.png" width="180" alt="Pixel Geo Logo"/>
 </p>
 
 <p align="center">
-  <strong>一款纯粹、专业的跨平台指南针与经纬度测绘工具。</strong>
+  <strong>一款纯粹、零联网权限的跨平台高精度指南针与 WGS-84 原始坐标测绘工具。</strong>
 </p>
 
 <p align="center">
-    <a href="https://github.com/Mystery00/PixelGeo/releases/latest"><img src="https://img.shields.io/github/v/release/Mystery00/PixelGeo" alt="GitHub Release"></a>
-    <a href="https://play.google.com/store/apps/details?id=vip.mystery0.pixel.geo"><img src="https://img.shields.io/badge/Google_Play-PixelGeo-green?logo=google-play&logoColor=white" alt="Google Play"></a>
-    <a href="https://apps.apple.com/cn/app/%E5%8E%9F%E7%82%B9%E7%BD%97%E7%9B%98/id6760229476"><img src="https://img.shields.io/badge/App_Store-PixelGeo-blue?logo=apple&logoColor=white" alt="App Store"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/Mystery00/PixelGeo" alt="License"></a>
+  <a href="https://github.com/Pixel-Tailor-CN/PixelGeo/releases/latest"><img src="https://img.shields.io/github/v/release/Pixel-Tailor-CN/PixelGeo" alt="GitHub Release"></a>
+  <a href="https://play.google.com/store/apps/details?id=vip.mystery0.pixel.geo"><img src="https://img.shields.io/badge/Google_Play-PixelGeo-green?logo=google-play&logoColor=white" alt="Google Play"></a>
+  <a href="https://apps.apple.com/cn/app/%E5%8E%9F%E7%82%B9%E7%BD%97%E7%9B%98/id6760229476"><img src="https://img.shields.io/badge/App_Store-PixelGeo-blue?logo=apple&logoColor=white" alt="App Store"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Pixel-Tailor-CN/PixelGeo" alt="License"></a>
 </p>
 
-## 项目简介
+## 核心特性
 
-**原点罗盘 (Pixel Geo)** 是基于 Kotlin Multiplatform (KMP) 与 Compose Multiplatform 开发的开源工具应用。它专注于提供最原始、最精准的地理位置数据，直接调用硬件 API 获取 **WGS-84** 原始坐标，规避国内地图常见的偏移问题。
-
-### 核心功能
-
-*   **实时方位角**：提供 0° - 359° 高精度朝向显示，支持**真北 (True North)** 与 **磁北 (Magnetic North)** 切换。
-*   **WGS-84 原始坐标**：直接输出未经加密偏移的经纬度数据，适合专业测绘与户外探险。
-*   **坐标格式切换**：支持十进制度数（DD）、度和十进制分（DDM）、度分秒（DMS）。
-*   **离线地名**：在设备上用 WGS-84 坐标匹配区县或最近城市，支持中文、英文和一键复制。最近城市超过 35 公里时显示约距，超过 200 公里时隐藏地名。
-*   **实时海拔高度**：显示当前位置的海拔数据。
-*   **GPS 信号质量监测**：直观反馈水平定位精度（<10m 优秀，10-50m 良好，>50m 较差）。
-*   **坐标分享与复制**：一键生成标准坐标文本，支持系统级分享。
+- **高精度定向与航向锁定**：实时显示 `000°–359°` 方位角，支持**真北 / 磁北**切换与磁偏角读数；轻点表盘即可锁定目标航向，外轨绘制实时偏航弧与偏差方向，切换北向基准自动换算目标。
+- **牛眼水平仪与磁场校准**：表盘中心集成俯仰/翻滚水平仪（绝对水平 `< 1°` 视觉高亮与触觉反馈）；磁场受干扰时实时警示并支持就地展开 8 字校准引导。
+- **WGS-84 原始坐标直出**：直接调用底层硬件定位 API，绕过国内地图 SDK 的 GCJ-02 偏移；支持 **DD / DDM / DMS** 三格式切换、实时海拔与 GPS 精度分级（`<10m` 绿 / `10–50m` 黄 / `>50m` 红）。
+- **100% 离线地名解析**：内置中国 2,851 个区县 WGS-84 边界多边形与全球 34,313 个城市索引，**全程不申请网络权限、不调用在线接口**，支持中英双语显示与单行快捷复制。
+- **高效操作与优雅降级**：单行轻点复制位置/纬度/经度/海拔，支持一键复制全部、系统分享及外部地图直达；拒绝定位权限时降级为纯磁力计指南针，并提供系统设置快捷入口。
+- **全形态双端适配**：基于 Compose Multiplatform 共享 UI，完整适配 Android 与 iOS 的手机竖屏、手机横屏、平板竖屏与平板横屏（含四边安全区避让与多方向传感器坐标系重映射）。
 
 ## 应用截图
 
 <p align="center">
-  <img src="docs/screenshots/screenshot.png" width="400" alt="软件截图"/>
+  <img src="docs/screenshots/screenshot.png" width="280" alt="手机竖屏截图"/>
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/screenshot-landscape.png" width="460" alt="手机横屏截图"/>
 </p>
-
-## 技术栈
-
-*   **跨平台框架**：Compose Multiplatform (Android / iOS)
-*   **架构模式**：Clean Architecture + MVI (Model-View-Intent)
-*   **异步处理**：Kotlin Coroutines & Flow
-*   **依赖注入**：Koin
-*   **权限管理**：MOKO Permissions
-*   **本地存储**：AndroidX DataStore Preferences
 
 ## 项目结构
 
-*   `composeApp/commonMain`: 共享的 UI (Compose) 与业务逻辑 (ViewModel/UseCase)。
-*   `composeApp/androidMain`: Android 平台特定实现（SensorManager, FusedLocation）。
-*   `composeApp/iosMain`: iOS 平台特定实现（CLLocationManager）。
-
-## 构建与运行
-
-### Android
-```bash
-./gradlew :composeApp:assembleDebug
+```text
+PixelGeo/
+├── androidApp/          # Android 入口、应用清单、图标与签名配置
+├── composeApp/
+│   ├── src/commonMain/  # 共享 UI、MVI 状态流、领域用例、离线逆地理编码引擎与双语资源
+│   ├── src/androidMain/ # Android 旋转矢量传感器、FusedLocation、DataStore 与分享/地图
+│   ├── src/iosMain/     # iOS CLLocationManager / CMMotionManager 桥接与系统能力
+│   ├── src/commonTest/  # 跨端纯逻辑与表盘防碰撞单元测试
+│   └── src/androidHostTest/ # 离线二进制地理库真实坐标集成测试
+├── iosApp/              # Xcode 工程与 SwiftUI 宿主入口
+├── tools/               # 离线地理数据压缩打包脚本（build_offline_geo.py）
+└── docs/                # 视觉设计概念、UX 规格文档与历史设计归档
 ```
 
+## 技术栈
+
+- **跨平台框架**：Kotlin Multiplatform (KMP) + Compose Multiplatform (Android / iOS)
+- **架构与状态**：Clean Architecture + MVI、Kotlin Coroutines & Flow、Jetpack Lifecycle
+- **基础设施**：Koin（依赖注入）、MOKO Permissions（跨端权限）、AndroidX DataStore（偏好持久化）
+
+## 构建与测试
+
+### Android
+
+```bash
+# 运行全部单元与离线地理库集成测试
+./gradlew :composeApp:testAndroidHostTest
+
+# 构建 Debug APK
+./gradlew :androidApp:assembleDebug
+
+# 构建 Release AAB（需配置签名参数，未配置时本地自动回退 debug 签名）
+./gradlew :androidApp:bundleRelease
+```
+
+签名信息优先读取 `local.properties`，其次读取环境变量：`SIGN_KEY_STORE_FILE`、`SIGN_KEY_STORE_PASSWORD`、`SIGN_KEY_ALIAS`、`SIGN_KEY_PASSWORD`。
+
 ### iOS
-1. 在 macOS 上使用 Xcode 打开 `iosApp` 目录。
-2. 运行 `iosApp` 方案。
 
-## 相关文档
+在 macOS 上使用 Xcode 打开 `iosApp/` 目录运行 `iosApp` Scheme（发布前可通过 `./gradlew :composeApp:updateAppleBuildVersion` 同步构建号）。
 
-*   [隐私政策](PRIVACY.md)
+## 自动化发布（GitHub Actions）
 
-## 离线地理数据致谢
+- **Google Play 内部测试**（`.github/workflows/google-play-internal.yml`）：推送到 `master` 且最新提交信息包含 `ci`（或手动触发 `workflow_dispatch`）时自动构建 AAB 并发布到 Play `internal` 渠道。
+- **Android 正式发布**（`.github/workflows/build_android.yml`）：推送 `v*` 标签后自动打包 AAB + Universal APK 发布 GitHub Release，并提交至 Google Play `production` 渠道。
+- **iOS TestFlight**（`.github/workflows/build_ios.yml`）：手动触发构建 `.ipa` 并上传至 TestFlight。
 
-* 中国区县边界来自 [AreaCity-JsSpider-StatsGov](https://github.com/xiangyuecn/AreaCity-JsSpider-StatsGov)（MIT），共 2,851 个区县。边界经过坐标转换、简化与量化，交界处的结果仅供参考。
-* 全球 34,313 个城市来自 [GeoNames](https://www.geonames.org/export/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本项目整理了中英文名称并压缩为离线数据，最近城市不代表行政归属。
+## 相关文档与致谢
+
+- [隐私政策](PRIVACY.md)
+- [UX 重设计与架构规格](docs/superpowers/specs/2026-12-26-pixelgeo-redesign-design.md)
+- **离线地理数据致谢**：
+  - 中国 2,851 个区县边界来自 [AreaCity-JsSpider-StatsGov](https://github.com/xiangyuecn/AreaCity-JsSpider-StatsGov)（MIT），经 WGS-84 校准、多边形简化与二进制量化，边界交界处仅供参考。
+  - 全球 34,313 个城市来自 [GeoNames](https://www.geonames.org/export/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)），最近城市不代表行政归属。
 
 ## 许可证
 
-本项目采用 Apache License 2.0 许可证。详情请参阅 [LICENSE](LICENSE) 文件。
+本项目采用 Apache License 2.0 许可证，详见 [LICENSE](LICENSE)。
