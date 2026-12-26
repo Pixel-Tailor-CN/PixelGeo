@@ -1,8 +1,20 @@
 package vip.mystery0.pixel.geo.domain.model
 
+enum class LocationPermissionState { UNKNOWN, GRANTED, DENIED, DENIED_ALWAYS }
+
 data class LocationModel(
-    val latitude: Double,           // 纬度（WGS-84）
-    val longitude: Double,          // 经度（WGS-84）
-    val altitude: Double,           // 海拔高度（米）
-    val horizontalAccuracy: Double  // 水平精度（米），用于信号质量指示
+    val latitude: Double,
+    val longitude: Double,
+    val altitude: Double?,
+    val horizontalAccuracy: Double?
+)
+
+data class ShareTextStrings(
+    val title: String,
+    val latLabel: String,
+    val lonLabel: String,
+    val altLabel: String,
+    val footer: String,
+    val placeLabel: String? = null,
+    val placeText: String? = null
 )

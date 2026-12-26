@@ -30,6 +30,7 @@ class UserPreferencesRepositoryImpl(
     // 读取坐标格式，默认值为 DD
     override val coordinateFormat: Flow<CoordinateFormat> = dataStore.data.map { prefs ->
         when (prefs[KEY_COORDINATE_FORMAT]) {
+            CoordinateFormat.DDM.name -> CoordinateFormat.DDM
             CoordinateFormat.DMS.name -> CoordinateFormat.DMS
             else -> CoordinateFormat.DD
         }

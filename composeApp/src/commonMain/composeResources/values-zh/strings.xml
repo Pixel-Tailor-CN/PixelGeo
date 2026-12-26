@@ -1,26 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_text_title">📍 我的当前位置（WGS-84）</string>
+    <string name="share_text_title">我的当前位置（WGS-84）</string>
     <string name="share_text_lat">纬度：</string>
     <string name="share_text_lon">经度：</string>
     <string name="share_text_alt">海拔：</string>
     <string name="share_text_footer">由 Pixel Geo（原点罗盘）测量</string>
-
-    <string name="gps_accuracy">精度: %1$s m</string>
+    <string name="gps_accuracy">GPS ±%1$s m</string>
     <string name="gps_no_signal">无 GPS 信号</string>
-
+    <string name="gps_unknown">GPS ±—</string>
+    <string name="gps_excellent">精度优秀</string>
+    <string name="gps_good">精度一般</string>
+    <string name="gps_poor">精度较差</string>
+    <string name="gps_none">精度未知</string>
     <string name="label_latitude">纬度</string>
     <string name="label_longitude">经度</string>
     <string name="label_altitude">海拔</string>
-
     <string name="mode_true_north">真北</string>
     <string name="mode_magnetic_north">磁北</string>
-
     <string name="btn_copy">复制</string>
     <string name="btn_share">分享</string>
-
-    <string name="getting_gps_signal">正在获取 GPS 信号…</string>
-
+    <string name="btn_maps">地图打开</string>
+    <string name="map_label">我的位置</string>
+    <string name="map_failed">地图不可用，已复制坐标</string>
+    <string name="copied">已复制坐标</string>
+    <string name="field_copied">已复制%1$s</string>
+    <string name="copy_field">复制%1$s</string>
+    <string name="getting_gps_signal">等待定位 · 可切磁北</string>
     <string name="dir_n">北</string>
     <string name="dir_e">东</string>
     <string name="dir_s">南</string>
@@ -29,6 +34,36 @@
     <string name="dir_nw">西北</string>
     <string name="dir_se">东南</string>
     <string name="dir_sw">西南</string>
-
-    <string name="attitude_format">水平: %1$s°  翻滚: %2$s°</string>
+    <string name="attitude_format">俯仰 %1$s°  ·  翻滚 %2$s°</string>
+    <string name="attitude_unknown">俯仰 —  ·  翻滚 —</string>
+    <string name="empty_value">--</string>
+    <string name="declination">偏角 %1$s</string>
+    <string name="magnetic_ok">磁场正常</string>
+    <string name="magnetic_pending">待检测</string>
+    <string name="magnetic_low">磁场干扰</string>
+    <string name="calibrate">远离金属和磁铁，手持设备缓慢画 8 字进行校准。</string>
+    <string name="calibration_action">展开或收起校准提示</string>
+    <string name="lock_hint">轻点表盘锁定</string>
+    <string name="lock_action">锁定航向</string>
+    <string name="unlock_action">解锁航向</string>
+    <string name="bearing_format">锁定 %1$s · %2$s</string>
+    <string name="bearing_left">偏左 %1$s°</string>
+    <string name="bearing_right">偏右 %1$s°</string>
+    <string name="bearing_aligned">已对准</string>
+    <string name="bearing_opposite">相反 180°</string>
+    <string name="bearing_wait">等待北向基准</string>
+    <string name="level">已水平</string>
+    <string name="not_level">未水平</string>
+    <string name="dial_description">指南针 %1$s %2$s，%3$s，%4$s</string>
+    <string name="location_denied">允许定位后可显示坐标与真北</string>
+    <string name="grant">授予权限</string>
+    <string name="settings">前往设置</string>
+    <string name="datum">WGS-84</string>
+    <string name="format_dd">DD</string>
+    <string name="format_ddm">DDM</string>
+    <string name="format_dms">DMS</string>
+    <string name="place_locale">zh</string>
+    <string name="place_nearby">%1$s附近 · 约 %2$s km</string>
+    <string name="label_place">位置</string>
+    <string name="share_text_place">位置：</string>
 </resources>

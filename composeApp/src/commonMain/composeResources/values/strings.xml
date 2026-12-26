@@ -1,26 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_text_title">📍 My Current Location (WGS-84)</string>
+    <string name="share_text_title">My location (WGS-84)</string>
     <string name="share_text_lat">Latitude: </string>
     <string name="share_text_lon">Longitude: </string>
     <string name="share_text_alt">Altitude: </string>
     <string name="share_text_footer">Measured by Pixel Geo</string>
-
-    <string name="gps_accuracy">Accuracy: %1$s m</string>
-    <string name="gps_no_signal">No GPS Signal</string>
-
+    <string name="gps_accuracy">GPS ±%1$s m</string>
+    <string name="gps_no_signal">No GPS</string>
+    <string name="gps_unknown">GPS ±—</string>
+    <string name="gps_excellent">Excellent</string>
+    <string name="gps_good">Fair</string>
+    <string name="gps_poor">Poor</string>
+    <string name="gps_none">Accuracy unknown</string>
     <string name="label_latitude">Latitude</string>
     <string name="label_longitude">Longitude</string>
     <string name="label_altitude">Altitude</string>
-
     <string name="mode_true_north">True N</string>
     <string name="mode_magnetic_north">Mag N</string>
-
     <string name="btn_copy">Copy</string>
     <string name="btn_share">Share</string>
-
-    <string name="getting_gps_signal">Acquiring GPS Signal…</string>
-
+    <string name="btn_maps">Open map</string>
+    <string name="map_label">My location</string>
+    <string name="map_failed">Map unavailable. Coordinates copied.</string>
+    <string name="copied">Coordinates copied</string>
+    <string name="field_copied">%1$s copied</string>
+    <string name="copy_field">Copy %1$s</string>
+    <string name="getting_gps_signal">Waiting for GPS · Try Mag N</string>
     <string name="dir_n">N</string>
     <string name="dir_e">E</string>
     <string name="dir_s">S</string>
@@ -29,6 +34,36 @@
     <string name="dir_nw">NW</string>
     <string name="dir_se">SE</string>
     <string name="dir_sw">SW</string>
-
-    <string name="attitude_format">Level: %1$s°  Roll: %2$s°</string>
+    <string name="attitude_format">Pitch %1$s°  ·  Roll %2$s°</string>
+    <string name="attitude_unknown">Pitch —  ·  Roll —</string>
+    <string name="empty_value">--</string>
+    <string name="declination">Decl. %1$s</string>
+    <string name="magnetic_ok">Normal</string>
+    <string name="magnetic_pending">Checking</string>
+    <string name="magnetic_low">Interference</string>
+    <string name="calibrate">Move away from metal and magnets. Slowly trace a figure eight with the device.</string>
+    <string name="calibration_action">Toggle calibration tips</string>
+    <string name="lock_hint">Tap dial to lock</string>
+    <string name="lock_action">Lock bearing</string>
+    <string name="unlock_action">Unlock bearing</string>
+    <string name="bearing_format">Locked %1$s · %2$s</string>
+    <string name="bearing_left">%1$s° left</string>
+    <string name="bearing_right">%1$s° right</string>
+    <string name="bearing_aligned">Aligned</string>
+    <string name="bearing_opposite">Opposite 180°</string>
+    <string name="bearing_wait">Waiting for north reference</string>
+    <string name="level">Level</string>
+    <string name="not_level">Tilted</string>
+    <string name="dial_description">Compass %1$s %2$s. %3$s. %4$s</string>
+    <string name="location_denied">Allow location for coordinates and true north.</string>
+    <string name="grant">Allow location</string>
+    <string name="settings">Settings</string>
+    <string name="datum">WGS-84</string>
+    <string name="format_dd">DD</string>
+    <string name="format_ddm">DDM</string>
+    <string name="format_dms">DMS</string>
+    <string name="place_locale">en</string>
+    <string name="place_nearby">Near %1$s · %2$s km</string>
+    <string name="label_place">Location</string>
+    <string name="share_text_place">Location: </string>
 </resources>

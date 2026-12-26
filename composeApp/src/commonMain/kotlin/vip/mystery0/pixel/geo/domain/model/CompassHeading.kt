@@ -1,6 +1,14 @@
 package vip.mystery0.pixel.geo.domain.model
 
+enum class MagneticAccuracy {
+    HIGH, MEDIUM, LOW, UNRELIABLE, UNKNOWN;
+
+    val hasInterference get() = this == LOW || this == UNRELIABLE
+}
+
 data class CompassHeading(
-    val magneticHeading: Float,     // 磁北方位角（0-359°）
-    val trueHeading: Float?         // 真北方位角，GPS 未定位时为 null
+    val magneticHeading: Float,
+    val trueHeading: Float?,
+    val magneticDeclination: Float? = null,
+    val accuracy: MagneticAccuracy = MagneticAccuracy.UNKNOWN
 )

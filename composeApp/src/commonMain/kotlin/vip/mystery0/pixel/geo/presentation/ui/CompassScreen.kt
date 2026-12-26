@@ -1,162 +1,196 @@
 package vip.mystery0.pixel.geo.presentation.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.unit.*
+import org.jetbrains.compose.resources.stringResource
+import pixelgeo.composeapp.generated.resources.*
+import vip.mystery0.pixel.geo.domain.model.*
+import vip.mystery0.pixel.geo.presentation.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.icerock.moko.permissions.Permission
+import dev.icerock.moko.permissions.*
 import dev.icerock.moko.permissions.compose.BindEffect
 import dev.icerock.moko.permissions.compose.rememberPermissionsControllerFactory
 import dev.icerock.moko.permissions.location.LOCATION
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.viewmodel.koinViewModel
-import vip.mystery0.pixel.geo.domain.model.NorthMode
-import vip.mystery0.pixel.geo.presentation.CompassViewModel
+import vip.mystery0.pixel.geo.util.*
 
 @Composable
-fun CompassScreen(viewModel: CompassViewModel = koinViewModel()) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    // 生命周期管理：前台启动传感器，后台停止传感器
+private fun bindSensors(model: CompassViewModel): () -> Unit {
+    val factory = rememberPermissionsControllerFactory()
+    val controller = remember(factory) { factory.createPermissionsController() }
+    BindEffect(controller)
+    val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
+    var requesting by remember { mutableStateOf(false) }
+
+    fun notify(state: LocationPermissionState) = model.handleIntent(CompassIntent.PermissionChanged(state))
+    fun request() {
+        if (requesting) return
+        requesting = true
+        scope.launch {
+            try {
+                controller.providePermission(Permission.LOCATION)
+                notify(LocationPermissionState.GRANTED)
+            } catch (_: DeniedAlwaysException) {
+                notify(LocationPermissionState.DENIED_ALWAYS)
+            } catch (_: DeniedException) {
+                notify(LocationPermissionState.DENIED)
+            } catch (_: RequestCanceledException) {
+                notify(LocationPermissionState.DENIED)
+            } finally {
+                requesting = false
+            }
+        }
+    }
+
+    DisposableEffect(lifecycle, controller, model) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> viewModel.startSensors()
-                Lifecycle.Event.ON_STOP -> viewModel.stopSensors()
-                else -> {}
+                Lifecycle.Event.ON_START -> model.startSensors()
+                Lifecycle.Event.ON_STOP -> model.stopSensors()
+                Lifecycle.Event.ON_RESUME -> scope.launch {
+                    if (requesting) return@launch
+                    val previous = model.uiState.value.locationPermissionState
+                    when (controller.getPermissionState(Permission.LOCATION)) {
+                        PermissionState.Granted -> notify(LocationPermissionState.GRANTED)
+                        PermissionState.DeniedAlways -> notify(LocationPermissionState.DENIED_ALWAYS)
+                        PermissionState.Denied -> notify(LocationPermissionState.DENIED)
+                        else -> when (previous) {
+                            LocationPermissionState.UNKNOWN -> request()
+                            LocationPermissionState.DENIED_ALWAYS -> Unit
+                            else -> notify(LocationPermissionState.DENIED)
+                        }
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-
-    // 权限管理：启动时主动请求定位权限
-    val factory = rememberPermissionsControllerFactory()
-    // controller 必须用 remember 缓存，避免 recompose 时重新创建导致权限回调丢失
-    val controller = remember(factory) { factory.createPermissionsController() }
-    BindEffect(controller)
-
-    LaunchedEffect(Unit) {
-        try {
-            controller.providePermission(Permission.LOCATION)
-        } catch (_: Exception) {
-            // 用户拒绝权限，UI 自动降级（传感器无位置数据时 trueHeading 为 null）
+        onDispose {
+            lifecycle.removeObserver(observer)
+            model.stopSensors()
         }
     }
-
-    // 根据当前北极模式计算显示的方位角和等待状态
-    val displayHeading = when (uiState.northMode) {
-        NorthMode.MAGNETIC_NORTH -> uiState.heading.magneticHeading
-        NorthMode.TRUE_NORTH -> uiState.heading.trueHeading
+    return {
+        if (model.uiState.value.locationPermissionState == LocationPermissionState.DENIED_ALWAYS) {
+            controller.openAppSettings()
+        } else request()
     }
-    val isWaitingForGps = uiState.northMode == NorthMode.TRUE_NORTH
-            && uiState.heading.trueHeading == null
+}
 
+@Composable
+fun CompassScreen(viewModel: CompassViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val permission = bindSensors(viewModel)
+    val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val copy: (String, String) -> Unit = remember(haptic) {
+        { value, message ->
+            copyToClipboard(AnnotatedString(value))
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                withTimeoutOrNull(1_500) { snackbar.showSnackbar(message) }
+            }
+        }
+    }
+    LaunchedEffect(viewModel) { viewModel.shareRequests.collect { shareText(it) } }
+    val dispatch = remember(viewModel) { viewModel::handleIntent }
+    val locale = stringResource(Res.string.place_locale)
+    val nearby = stringResource(Res.string.place_nearby)
+    val placeText = remember(state.place, locale, nearby) { state.place?.format(locale, nearby) }
+    val colors = LocalPixelGeoColors.current
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.Center
     ) {
-        val isLandscape = maxWidth > maxHeight
-
-        if (isLandscape) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                // 左半部分：指南针表盘
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    contentAlignment = Alignment.Center
+        val landscape = maxWidth > maxHeight
+        val tablet = if (landscape) maxWidth >= 840.dp else maxWidth >= 600.dp
+        val compact = maxHeight < if (landscape) 390.dp else 680.dp
+        val tight = maxHeight < if (landscape) 310.dp else 590.dp
+        val inset = when {
+            compact -> 8.dp
+            tablet -> 24.dp
+            else -> 16.dp
+        }
+        val gap = when {
+            compact -> 2.dp
+            tablet -> 16.dp
+            else -> 8.dp
+        }
+        val screen = Modifier.widthIn(max = if (landscape) 1120.dp else 640.dp)
+            .fillMaxSize().padding(horizontal = inset, vertical = gap)
+        val status = @Composable {
+            TopStatusBar(state.northMode, state.heading.magneticDeclination, state.heading.accuracy, tight, dispatch)
+            if (state.showCalibration) CalibrationTipBanner { dispatch(CompassIntent.ToggleCalibration) }
+        }
+        val panel = @Composable { modifier: Modifier ->
+            LocationDataPanel(
+                state.location, placeText, state.gpsSignalQuality, state.coordinateFormat,
+                state.locationPermissionState, permission, dispatch, copy, tight, tablet && !compact, modifier
+            )
+        }
+        val actions = @Composable {
+            ActionBar(state.location, placeText, state.coordinateFormat, tight, dispatch, copy)
+        }
+        if (landscape) {
+            Row(screen, horizontalArrangement = Arrangement.spacedBy(if (tablet) 28.dp else 16.dp)) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    CompassCanvas(
-                        heading = displayHeading,
-                        isWaitingForGps = isWaitingForGps,
-                        attitude = uiState.attitude,
-                        isLandscape = true
-                    )
+                    DirectionInstrument(state, compact, tablet, tight, dispatch)
                 }
-
-                // 右半部分：坐标数据面板
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 12.dp
+                Column(
+                    Modifier.weight(1.05f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        if (isLandscape) {
-                            Spacer(modifier = Modifier.weight(1F))
-                        }
-                        LocationDataPanel(
-                            uiState = uiState,
-                            onIntent = { viewModel.handleIntent(it) }
-                        )
-                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                    }
+                    status()
+                    panel(Modifier.weight(1f, fill = false))
+                    actions()
                 }
             }
         } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // 上半部分：指南针表盘
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+            val panelHeight = if (tight) (maxHeight - 300.dp).coerceIn(156.dp, 184.dp)
+                else (maxHeight - 390.dp).coerceIn(208.dp, 296.dp)
+            Column(
+                screen, horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)
+            ) {
+                status()
+                Column(
+                    Modifier.weight(1f, fill = false).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    CompassCanvas(
-                        heading = displayHeading,
-                        isWaitingForGps = isWaitingForGps,
-                        attitude = uiState.attitude
-                    )
+                    DirectionInstrument(state, compact, tablet, tight, dispatch)
                 }
-
-                // 下半部分：坐标数据面板（BottomSheet 卡片风格）
-                Surface(
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 12.dp
-                ) {
-                    Column {
-                        LocationDataPanel(
-                            uiState = uiState,
-                            onIntent = { viewModel.handleIntent(it) }
-                        )
-                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                    }
-                }
+                panel(Modifier.heightIn(max = panelHeight))
+                actions()
+            }
+        }
+        // 避开系统剪贴板预览和底部操作，横屏时落在双栏之间。
+        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(top = gap + 4.dp)) { data ->
+            Surface(
+                color = colors.surfacePressed, contentColor = colors.ink, shape = CircleShape,
+                border = BorderStroke(1.dp, colors.outline)
+            ) {
+                Text(data.visuals.message, Modifier.padding(horizontal = 18.dp, vertical = 9.dp), fontSize = 14.sp)
             }
         }
     }

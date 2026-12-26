@@ -1,41 +1,19 @@
 package vip.mystery0.pixel.geo.domain.usecase
 
-import vip.mystery0.pixel.geo.domain.model.CoordinateFormat
-import vip.mystery0.pixel.geo.domain.model.LocationModel
-import vip.mystery0.pixel.geo.presentation.ShareTextStrings
+import vip.mystery0.pixel.geo.domain.model.*
 
-// 分享文案生成用例：根据当前位置和坐标格式生成预置分享文字
-class BuildShareTextUseCase(
-    private val formatLocationUseCase: FormatLocationUseCase
-) {
-
-    /**
-     * 生成预置分享文案
-     * 坐标格式与用户当前设置（DD/DMS）保持一致
-     */
-    fun execute(
-        location: LocationModel,
-        format: CoordinateFormat,
-        strings: ShareTextStrings
-    ): String {
-        val latitude = formatLocationUseCase.formatLatitude(location.latitude, format)
-        val longitude = formatLocationUseCase.formatLongitude(location.longitude, format)
-        val altitude = formatLocationUseCase.formatAltitude(location.altitude)
-
-        val title = strings.title
-        val latLabel = strings.latLabel
-        val lonLabel = strings.lonLabel
-        val altLabel = strings.altLabel
-        val footer = strings.footer
-
-        return """
-            $title
-
-            $latLabel$latitude
-            $lonLabel$longitude
-            $altLabel$altitude
-
-            $footer
-        """.trimIndent()
-    }
+class BuildShareTextUseCase(private val formatter: FormatLocationUseCase) {
+    fun execute(location: LocationModel, format: CoordinateFormat, strings: ShareTextStrings) =
+        buildString {
+            appendLine(strings.title)
+            if (!strings.placeText.isNullOrBlank()) {
+                appendLine(strings.placeLabel.orEmpty() + strings.placeText)
+            }
+            appendLine(strings.latLabel + formatter.formatLatitude(location.latitude, format))
+            appendLine(strings.lonLabel + formatter.formatLongitude(location.longitude, format))
+            if (location.altitude?.isFinite() == true) {
+                appendLine(strings.altLabel + formatter.formatAltitude(location.altitude))
+            }
+            append(strings.footer)
+        }
 }

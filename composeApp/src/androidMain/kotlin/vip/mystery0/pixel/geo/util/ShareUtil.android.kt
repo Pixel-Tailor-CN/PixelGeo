@@ -1,6 +1,8 @@
 package vip.mystery0.pixel.geo.util
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.net.Uri
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -36,4 +38,18 @@ actual fun copyToClipboard(text: AnnotatedString) {
     val label = context.applicationInfo.loadLabel(context.packageManager)
     val clipData = ClipData.newPlainText(label, text)
     clipboardManager.setPrimaryClip(clipData)
+}
+
+actual fun openInMaps(latitude: Double, longitude: Double, label: String): Boolean {
+    val context = object : KoinComponent { val ctx: Context by inject() }.ctx
+    val point = "$latitude,$longitude"
+    val uri = Uri.parse("geo:$point?q=$point(${Uri.encode(label)})")
+    return try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
 }

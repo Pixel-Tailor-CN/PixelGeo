@@ -6,3 +6,5 @@ import androidx.compose.ui.text.AnnotatedString
 expect fun shareText(text: String)
 
 expect fun copyToClipboard(text: AnnotatedString)
+
+expect fun openInMaps(latitude: Double, longitude: Double, label: String): Boolean

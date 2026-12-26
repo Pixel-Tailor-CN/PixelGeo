@@ -23,6 +23,7 @@ kotlin {
         namespace = "$packageName.compose"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTestBuilder {}.configure {}
 
         androidResources {
             enable = true
@@ -54,6 +55,10 @@ kotlin {
     }
 
     sourceSets {
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
         androidMain.dependencies {
             implementation(libs.koin.android)
             implementation(libs.play.services.location)

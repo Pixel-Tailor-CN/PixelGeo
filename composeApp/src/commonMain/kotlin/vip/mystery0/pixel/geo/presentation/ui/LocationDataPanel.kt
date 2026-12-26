@@ -1,401 +1,200 @@
 package vip.mystery0.pixel.geo.presentation.ui
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import org.jetbrains.compose.resources.stringResource
-import pixelgeo.composeapp.generated.resources.Res
-import pixelgeo.composeapp.generated.resources.btn_copy
-import pixelgeo.composeapp.generated.resources.btn_share
-import pixelgeo.composeapp.generated.resources.gps_accuracy
-import pixelgeo.composeapp.generated.resources.gps_no_signal
-import pixelgeo.composeapp.generated.resources.label_altitude
-import pixelgeo.composeapp.generated.resources.label_latitude
-import pixelgeo.composeapp.generated.resources.label_longitude
-import pixelgeo.composeapp.generated.resources.mode_magnetic_north
-import pixelgeo.composeapp.generated.resources.mode_true_north
-import pixelgeo.composeapp.generated.resources.share_text_alt
-import pixelgeo.composeapp.generated.resources.share_text_footer
-import pixelgeo.composeapp.generated.resources.share_text_lat
-import pixelgeo.composeapp.generated.resources.share_text_lon
-import pixelgeo.composeapp.generated.resources.share_text_title
-import vip.mystery0.pixel.geo.domain.model.CoordinateFormat
-import vip.mystery0.pixel.geo.domain.model.NorthMode
-import vip.mystery0.pixel.geo.domain.usecase.FormatLocationUseCase
-import vip.mystery0.pixel.geo.presentation.CompassIntent
-import vip.mystery0.pixel.geo.presentation.CompassUiState
-import vip.mystery0.pixel.geo.presentation.GpsSignalQuality
-import vip.mystery0.pixel.geo.presentation.ShareTextStrings
-import vip.mystery0.pixel.geo.util.copyToClipboard
-import vip.mystery0.pixel.geo.util.formatString
+import pixelgeo.composeapp.generated.resources.*
+import vip.mystery0.pixel.geo.domain.model.*
+import vip.mystery0.pixel.geo.presentation.*
+import androidx.compose.animation.Crossfade
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
+import vip.mystery0.pixel.geo.util.openInMaps
 
-/**
- * 坐标数据面板组件
- *
- * 包含：GPS 信号质量指示器、坐标数据行（纬度/经度/海拔）、操作按钮行
- *
- * @param uiState 当前 UI 状态
- * @param onIntent 用户操作意图回调
- */
 @Composable
-fun LocationDataPanel(
-    uiState: CompassUiState,
-    onIntent: (CompassIntent) -> Unit
-) {
-    // 直接实例化（spec 要求，不通过 Koin 注入）
-    val formatUseCase = remember { FormatLocationUseCase() }
-
-    val stringTitle = stringResource(Res.string.share_text_title)
-    val stringLat = stringResource(Res.string.share_text_lat)
-    val stringLon = stringResource(Res.string.share_text_lon)
-    val stringAlt = stringResource(Res.string.share_text_alt)
-    val stringFooter = stringResource(Res.string.share_text_footer)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+internal fun LocationDataPanel(
+    location: LocationModel?, placeText: String?, quality: GpsSignalQuality, format: CoordinateFormat,
+    permission: LocationPermissionState, request: () -> Unit, dispatch: (CompassIntent) -> Unit,
+    copy: (String, String) -> Unit, tight: Boolean, spacious: Boolean, modifier: Modifier
+) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val c = LocalPixelGeoColors.current
+    val normalHeight = when {
+        tight -> 34.dp
+        spacious -> 58.dp
+        else -> 48.dp
+    }
+    val headerHeight = if (tight) 38.dp else 48.dp
+    val inset = if (tight) 2.dp else 5.dp
+    val rows = if (placeText == null) 3 else 4
+    // 先预留精度栏、内边距和分隔线，极矮分屏才滚动卡片内部。
+    val rowHeight = ((maxHeight - headerHeight - inset * 2) / rows - 1.dp).coerceIn(28.dp, normalHeight)
+    Surface(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = c.surface,
+        border = BorderStroke(1.dp, c.outline)
     ) {
-        // --- 0. 抽屉指示器 (Drag Handle) ---
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // ── 1. GPS 信号质量指示器行 ──────────────────────────────────────
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // 10dp 圆点（颜色随信号质量变化）
-            val dotColor = when (uiState.gpsSignalQuality) {
-                GpsSignalQuality.EXCELLENT -> MaterialTheme.colorScheme.tertiary
-                GpsSignalQuality.GOOD -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)
-                GpsSignalQuality.POOR -> MaterialTheme.colorScheme.error
-                GpsSignalQuality.NONE -> Color.Gray
-            }
-            Canvas(modifier = Modifier.size(10.dp)) {
-                drawCircle(color = dotColor)
-            }
-
-            // 精度文字
-            val accuracyText = if (uiState.location != null) {
-                val formattedAcc = formatString("%.1f", uiState.location.horizontalAccuracy)
-                stringResource(
-                    Res.string.gps_accuracy,
-                    formattedAcc
-                )
-            } else {
-                stringResource(Res.string.gps_no_signal)
-            }
-            Text(
-                text = accuracyText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        // ── 2. 坐标数据行 ──────────────────────────────────────────────
-        if (uiState.location != null) {
-            CoordinateRow(
-                label = stringResource(Res.string.label_latitude),
-                value = formatUseCase.formatLatitude(
-                    uiState.location.latitude,
-                    uiState.coordinateFormat
-                ),
-                isAltitude = false
-            )
-            CoordinateRow(
-                label = stringResource(Res.string.label_longitude),
-                value = formatUseCase.formatLongitude(
-                    uiState.location.longitude,
-                    uiState.coordinateFormat
-                ),
-                isAltitude = false
-            )
-            CoordinateRow(
-                label = stringResource(Res.string.label_altitude),
-                value = formatUseCase.formatAltitude(uiState.location.altitude),
-                isAltitude = true
-            )
-        } else {
-            CoordinateRow(
-                label = stringResource(Res.string.label_latitude),
-                value = "--",
-                isAltitude = false
-            )
-            CoordinateRow(
-                label = stringResource(Res.string.label_longitude),
-                value = "--",
-                isAltitude = false
-            )
-            CoordinateRow(
-                label = stringResource(Res.string.label_altitude),
-                value = "--",
-                isAltitude = true
-            )
-        }
-
-        // ── 3. 操作按钮区 ──────────────────────────────────────────────
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (spacious) 20.dp else 12.dp, vertical = inset)
         ) {
-            // 第一行：切换选项组（SegmentedButton）
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth().heightIn(min = headerHeight),
+                horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically
             ) {
-                // 真北 / 磁北
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-                    SegmentedButton(
-                        selected = uiState.northMode == NorthMode.TRUE_NORTH,
-                        onClick = { onIntent(CompassIntent.ToggleNorthMode(NorthMode.TRUE_NORTH)) },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.mode_true_north),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    SegmentedButton(
-                        selected = uiState.northMode == NorthMode.MAGNETIC_NORTH,
-                        onClick = { onIntent(CompassIntent.ToggleNorthMode(NorthMode.MAGNETIC_NORTH)) },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.mode_magnetic_north),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                val (color, description) = when (quality) {
+                    GpsSignalQuality.EXCELLENT -> c.gpsExcellent to Res.string.gps_excellent
+                    GpsSignalQuality.GOOD -> c.gpsGood to Res.string.gps_good
+                    GpsSignalQuality.POOR -> c.gpsPoor to Res.string.gps_poor
+                    GpsSignalQuality.NONE -> c.gpsNone to Res.string.gps_none
                 }
-
-                // DD / DMS 坐标格式
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-                    SegmentedButton(
-                        selected = uiState.coordinateFormat == CoordinateFormat.DD,
-                        onClick = { onIntent(CompassIntent.ToggleCoordinateFormat(CoordinateFormat.DD)) },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    ) {
-                        Text(text = "DD", style = MaterialTheme.typography.bodySmall)
-                    }
-                    SegmentedButton(
-                        selected = uiState.coordinateFormat == CoordinateFormat.DMS,
-                        onClick = { onIntent(CompassIntent.ToggleCoordinateFormat(CoordinateFormat.DMS)) },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    ) {
-                        Text(text = "DMS", style = MaterialTheme.typography.bodySmall)
+                val grade = stringResource(description)
+                Box(Modifier.size(9.dp).background(color, CircleShape).semantics { contentDescription = grade })
+                val accuracy = when {
+                    location == null -> stringResource(Res.string.gps_no_signal)
+                    quality == GpsSignalQuality.NONE -> stringResource(Res.string.gps_unknown)
+                    else -> stringResource(Res.string.gps_accuracy, formatter.decimal(checkNotNull(location.horizontalAccuracy)))
+                }
+                FitText(accuracy, 14, c.ink, Modifier.weight(1f), align = TextAlign.Start)
+                FitText(stringResource(Res.string.datum), 11, c.muted, Modifier.weight(.7f)
+                    .border(1.dp, c.outline, CircleShape).padding(vertical = 4.dp, horizontal = 3.dp))
+                Segments(
+                    listOf(stringResource(Res.string.format_dd), stringResource(Res.string.format_ddm),
+                        stringResource(Res.string.format_dms)),
+                    format.ordinal, Modifier.weight(1.55f)
+                ) { dispatch(CompassIntent.ToggleCoordinateFormat(CoordinateFormat.entries[it])) }
+            }
+            if (permission == LocationPermissionState.DENIED || permission == LocationPermissionState.DENIED_ALWAYS) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.location_denied), Modifier.weight(1f),
+                        fontSize = 13.sp, lineHeight = 17.sp, color = c.muted)
+                    TextButton(onClick = request) {
+                        Text(stringResource(if (permission == LocationPermissionState.DENIED_ALWAYS)
+                            Res.string.settings else Res.string.grant))
                     }
                 }
             }
-
-            // 第二行：操作按钮（复制为次要操作，分享为主要操作）
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // 复制按钮（由 UI 层直接操作剪贴板，不发送 Intent）
-                FilledTonalButton(
-                    onClick = {
-                        if (uiState.location != null) {
-                            val lat = formatUseCase.formatLatitude(
-                                uiState.location.latitude,
-                                uiState.coordinateFormat
-                            )
-                            val lon = formatUseCase.formatLongitude(
-                                uiState.location.longitude,
-                                uiState.coordinateFormat
-                            )
-                            val alt = formatUseCase.formatAltitude(uiState.location.altitude)
-                            val text = buildString {
-                                append(stringLat)
-                                appendLine(lat)
-                                append(stringLon)
-                                appendLine(lon)
-                                append(stringAlt)
-                                append(alt)
-                            }
-                            copyToClipboard(AnnotatedString(text))
-                        }
-                    },
-                    enabled = uiState.location != null,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(Res.string.btn_copy),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                // 分享按钮（主要操作）
-                Button(
-                    onClick = {
-                        val textStrings = ShareTextStrings(
-                            title = stringTitle,
-                            latLabel = stringLat,
-                            lonLabel = stringLon,
-                            altLabel = stringAlt,
-                            footer = stringFooter
-                        )
-                        onIntent(CompassIntent.ShareCoordinates(textStrings))
-                    },
-                    enabled = uiState.location != null,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = stringResource(Res.string.btn_share),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
+            if (placeText != null) PlaceRow(placeText, rowHeight, copy)
+            CoordinateRow(stringResource(Res.string.label_latitude),
+                location?.let { formatter.formatLatitude(it.latitude, format) }, InstrumentIcons.LocationOn, rowHeight, copy)
+            CoordinateRow(stringResource(Res.string.label_longitude),
+                location?.let { formatter.formatLongitude(it.longitude, format) }, InstrumentIcons.LocationOn, rowHeight, copy)
+            CoordinateRow(stringResource(Res.string.label_altitude),
+                location?.altitude?.let { formatter.formatAltitude(it) }, InstrumentIcons.Terrain, rowHeight, copy)
         }
     }
 }
 
-/**
- * 单行坐标数据展示
- *
- * @param label 左侧标签（灰色）
- * @param value 右侧数值（白色，等宽字体）
- * @param isAltitude 是否为海拔数据（如果是，则显示代表海拔的 icon）
- */
 @Composable
-private fun CoordinateRow(label: String, value: String, isAltitude: Boolean) {
+private fun PlaceRow(text: String, rowHeight: Dp, copy: (String, String) -> Unit) {
+    val c = LocalPixelGeoColors.current
+    CopyRow(stringResource(Res.string.label_place), text, rowHeight, copy) {
+        Icon(InstrumentIcons.Public, null, Modifier.size(17.dp), tint = c.primary)
+        FitText(text, if (rowHeight > 48.dp) 17 else 15, c.primary, Modifier.weight(1f),
+            FontWeight.Medium, align = TextAlign.Start)
+    }
+}
+
+@Composable
+private fun CoordinateRow(label: String, value: String?, icon: ImageVector, rowHeight: Dp, copy: (String, String) -> Unit) {
+    val c = LocalPixelGeoColors.current
+    CopyRow(label, value, rowHeight, copy) {
+        Icon(icon, null, Modifier.size(17.dp), tint = c.muted)
+        FitText(label, 14, c.muted, Modifier.weight(1f), align = TextAlign.Start)
+        FitText(value ?: stringResource(Res.string.empty_value), if (rowHeight > 48.dp) 19 else 17, c.ink,
+            Modifier.weight(2.55f), FontWeight.Medium, mono = true, align = TextAlign.End)
+    }
+}
+
+@Composable
+private fun CopyRow(
+    label: String, value: String?, rowHeight: Dp, copy: (String, String) -> Unit,
+    content: @Composable RowScope.() -> Unit
+) {
+    val c = LocalPixelGeoColors.current
+    val feedback = stringResource(Res.string.field_copied, label)
+    val action = stringResource(Res.string.copy_field, label)
+    var clicks by remember(value) { mutableIntStateOf(0) }
+    LaunchedEffect(clicks) {
+        if (clicks > 0) {
+            delay(1500)
+            clicks = 0
+        }
+    }
+    HorizontalDivider(color = c.divider, thickness = .5.dp)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        Modifier.fillMaxWidth().heightIn(min = rowHeight)
+            .clickable(value != null, action, Role.Button) {
+                if (value != null) {
+                    copy(value, feedback)
+                    clicks++
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+    ) {
+        content()
+        Crossfade(clicks > 0, label = "copy") { copied ->
+            Icon(if (copied) InstrumentIcons.Check else InstrumentIcons.ContentCopy, null,
+                Modifier.size(18.dp), tint = if (value == null) c.gpsNone else if (copied) c.level else c.muted)
+        }
+    }
+}
+
+@Composable
+internal fun ActionBar(
+    location: LocationModel?, placeText: String?, format: CoordinateFormat, tight: Boolean, dispatch: (CompassIntent) -> Unit,
+    copy: (String, String) -> Unit
+) {
+    val labels = ShareTextStrings(
+        stringResource(Res.string.share_text_title), stringResource(Res.string.share_text_lat),
+        stringResource(Res.string.share_text_lon), stringResource(Res.string.share_text_alt),
+        stringResource(Res.string.share_text_footer),
+        placeLabel = stringResource(Res.string.share_text_place),
+        placeText = placeText
+    )
+    val copied = stringResource(Res.string.copied)
+    val failed = stringResource(Res.string.map_failed)
+    val mapLabel = stringResource(Res.string.map_label)
+    fun copyAll(message: String) {
+        if (location == null) return
+        val text = buildList {
+            if (placeText != null) add(placeText)
+            add(formatter.formatLatitude(location.latitude, format))
+            add(formatter.formatLongitude(location.longitude, format))
+            location.altitude?.let { add(formatter.formatAltitude(it)) }
+        }
+        copy(text.joinToString("\n"), message)
+    }
+    Row(Modifier.fillMaxWidth().height(if (tight) 40.dp else 48.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Action(InstrumentIcons.ContentCopy, stringResource(Res.string.btn_copy), location != null) { copyAll(copied) }
+        Action(InstrumentIcons.Map, stringResource(Res.string.btn_maps), location != null, primary = true) {
+            if (location != null && !openInMaps(location.latitude, location.longitude, mapLabel)) copyAll(failed)
+        }
+        Action(InstrumentIcons.Share, stringResource(Res.string.btn_share), location != null) {
+            dispatch(CompassIntent.ShareCoordinates(labels))
+        }
+    }
+}
+
+@Composable
+private fun RowScope.Action(icon: ImageVector, title: String, enabled: Boolean, primary: Boolean = false, action: () -> Unit) {
+    val c = LocalPixelGeoColors.current
+    val ink = if (!enabled) c.gpsNone else if (primary) c.onPrimary else c.ink
+    Row(
+        Modifier.weight(if (primary) 1.55f else 1f).fillMaxHeight().clip(CircleShape)
+            .then(if (primary) Modifier.background(if (enabled) c.primary else c.surfaceElevated) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = action).padding(horizontal = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = if (isAltitude) TerrainIcon else LocationOnIcon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontFamily = FontFamily.Monospace
-        )
+        Icon(icon, null, Modifier.size(20.dp), tint = ink)
+        FitText(title, 15, ink, Modifier.weight(1f, false), FontWeight.SemiBold)
     }
 }
-
-private val LocationOnIcon: ImageVector
-    get() = ImageVector.Builder(
-        name = "LocationOn",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(
-            fill = SolidColor(Color.Black),
-            fillAlpha = 1.0f,
-            stroke = null,
-            strokeAlpha = 1.0f,
-            strokeLineWidth = 1.0f,
-            strokeLineCap = StrokeCap.Butt,
-            strokeLineJoin = StrokeJoin.Miter,
-            strokeLineMiter = 1.0f,
-            pathFillType = PathFillType.NonZero
-        ) {
-            moveTo(12.0f, 2.0f)
-            curveTo(8.13f, 2.0f, 5.0f, 5.13f, 5.0f, 9.0f)
-            curveToRelative(0.0f, 5.25f, 7.0f, 13.0f, 7.0f, 13.0f)
-            curveToRelative(0.0f, 0.0f, 7.0f, -7.75f, 7.0f, -13.0f)
-            curveToRelative(0.0f, -3.87f, -3.13f, -7.0f, -7.0f, -7.0f)
-            close()
-            moveTo(12.0f, 11.5f)
-            curveToRelative(-1.38f, 0.0f, -2.5f, -1.12f, -2.5f, -2.5f)
-            reflectiveCurveToRelative(1.12f, -2.5f, 2.5f, -2.5f)
-            reflectiveCurveToRelative(2.5f, 1.12f, 2.5f, 2.5f)
-            reflectiveCurveToRelative(-1.12f, 2.5f, -2.5f, 2.5f)
-            close()
-        }
-    }.build()
-
-private val TerrainIcon: ImageVector
-    get() = ImageVector.Builder(
-        name = "Terrain",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(
-            fill = SolidColor(Color.Black),
-            fillAlpha = 1.0f,
-            stroke = null,
-            strokeAlpha = 1.0f,
-            strokeLineWidth = 1.0f,
-            strokeLineCap = StrokeCap.Butt,
-            strokeLineJoin = StrokeJoin.Miter,
-            strokeLineMiter = 1.0f,
-            pathFillType = PathFillType.NonZero
-        ) {
-            moveTo(14.0f, 6.0f)
-            lineToRelative(-3.75f, 5.0f)
-            lineToRelative(2.85f, 3.8f)
-            lineToRelative(-1.6f, 1.2f)
-            lineTo(14.0f, 13.0f)
-            lineToRelative(5.0f, 7.0f)
-            lineTo(2.0f, 20.0f)
-            lineToRelative(8.0f, -11.0f)
-            lineToRelative(4.0f, 5.0f)
-            lineToRelative(0.0f, -8.0f)
-            close()
-        }
-    }.build()

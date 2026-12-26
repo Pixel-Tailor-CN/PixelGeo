@@ -2,116 +2,174 @@ package vip.mystery0.pixel.geo.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import vip.mystery0.pixel.geo.data.geocoder.OfflineGeocoder
 import vip.mystery0.pixel.geo.data.repository.UserPreferencesRepository
 import vip.mystery0.pixel.geo.data.sensor.CompassSensor
 import vip.mystery0.pixel.geo.data.sensor.LocationSensor
+import vip.mystery0.pixel.geo.domain.model.*
 import vip.mystery0.pixel.geo.domain.usecase.BuildShareTextUseCase
-import vip.mystery0.pixel.geo.util.shareText
+import vip.mystery0.pixel.geo.domain.usecase.CalculateBearingDeltaUseCase
 
-// 主界面 ViewModel：订阅传感器和偏好数据，处理用户意图，管理传感器生命周期
 class CompassViewModel(
     private val compassSensor: CompassSensor,
     private val locationSensor: LocationSensor,
     private val preferencesRepository: UserPreferencesRepository,
-    private val buildShareTextUseCase: BuildShareTextUseCase
+    private val share: BuildShareTextUseCase,
+    private val delta: CalculateBearingDeltaUseCase = CalculateBearingDeltaUseCase(),
+    private val offlineGeocoder: OfflineGeocoder? = null,
+    private val geocodingDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
-
-    private val _uiState = MutableStateFlow(CompassUiState())
-    val uiState: StateFlow<CompassUiState> = _uiState.asStateFlow()
+    private val state = MutableStateFlow(CompassUiState())
+    val uiState = state.asStateFlow()
+    private val shares = Channel<String>(Channel.BUFFERED)
+    val shareRequests = shares.receiveAsFlow()
+    private var running = false
+    private var lookup: Job? = null
+    private var lookupOrigin: LocationModel? = null
 
     init {
-        // 订阅指南针方位角数据
-        viewModelScope.launch {
-            compassSensor.headingData.collect { heading ->
-                _uiState.update { it.copy(heading = heading) }
+        compassSensor.headingData.onEach { heading ->
+            state.update {
+                val valid = if (it.permissionDenied) heading.withoutLocation() else heading
+                it.copy(heading = valid, showCalibration = it.showCalibration && valid.accuracy.hasInterference)
+                    .withBearing()
             }
-        }
+        }.launchIn(viewModelScope)
+        compassSensor.attitudeData.onEach { attitude ->
+            state.update { it.copy(attitude = attitude) }
+        }.launchIn(viewModelScope)
+        locationSensor.locationData.onEach(::updateLocation).launchIn(viewModelScope)
+        preferencesRepository.northMode.distinctUntilChanged().onEach { mode ->
+            state.update { it.copy(northMode = mode).withBearing() }
+        }.launchIn(viewModelScope)
+        preferencesRepository.coordinateFormat.distinctUntilChanged().onEach { format ->
+            state.update { it.copy(coordinateFormat = format) }
+        }.launchIn(viewModelScope)
+    }
 
-        // 订阅姿态数据（俯仰、翻滚）
-        viewModelScope.launch {
-            compassSensor.attitudeData.collect { attitude ->
-                _uiState.update { it.copy(attitude = attitude) }
+    private val CompassUiState.permissionDenied get() =
+        locationPermissionState == LocationPermissionState.DENIED ||
+            locationPermissionState == LocationPermissionState.DENIED_ALWAYS
+
+    private fun CompassHeading.withoutLocation() = copy(trueHeading = null, magneticDeclination = null)
+
+    private fun resetLookup() {
+        lookup?.cancel()
+        lookup = null
+        lookupOrigin = null
+    }
+
+    private fun updateLocation(fix: LocationModel?) {
+        val location = fix?.takeIf {
+            !state.value.permissionDenied && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0
+        }
+        val origin = lookupOrigin
+        // 始终与上次发起查询的位置比较，避免慢速移动时每一帧都被判为抖动。
+        if (origin != null && location != null &&
+            distanceKm(origin.latitude, origin.longitude, location.latitude, location.longitude) < 0.1
+        ) {
+            state.update { it.copy(location = location) }
+            return
+        }
+        resetLookup()
+        state.update { it.copy(location = location, place = null) }
+        val geocoder = offlineGeocoder ?: return
+        if (location == null || state.value.locationPermissionState != LocationPermissionState.GRANTED) return
+        lookupOrigin = location
+        lookup = viewModelScope.launch {
+            val place = try {
+                withContext(geocodingDispatcher) { geocoder.resolve(location.latitude, location.longitude) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // 资源损坏或暂不可读时保留坐标，下次定位允许重试。
+                if (lookupOrigin === location) lookupOrigin = null
+                return@launch
             }
-        }
-
-        // 订阅位置数据，同步计算 GPS 信号质量
-        viewModelScope.launch {
-            locationSensor.locationData.collect { location ->
-                val quality = when {
-                    location.horizontalAccuracy < 10 -> GpsSignalQuality.EXCELLENT
-                    location.horizontalAccuracy < 50 -> GpsSignalQuality.GOOD
-                    else -> GpsSignalQuality.POOR
-                }
-                _uiState.update { it.copy(location = location, gpsSignalQuality = quality) }
-            }
-        }
-
-        // 订阅北极模式偏好
-        viewModelScope.launch {
-            preferencesRepository.northMode.collect { mode ->
-                _uiState.update { it.copy(northMode = mode) }
-            }
-        }
-
-        // 订阅坐标格式偏好
-        viewModelScope.launch {
-            preferencesRepository.coordinateFormat.collect { format ->
-                _uiState.update { it.copy(coordinateFormat = format) }
+            state.update {
+                if (it.locationPermissionState == LocationPermissionState.GRANTED &&
+                    it.location != null && lookupOrigin === location
+                ) it.copy(place = place) else it
             }
         }
     }
 
-    // 处理用户意图
+    // 缺偏角时保留目标的原始基准，等待下一次有效传感器读数。
+    private fun CompassUiState.withBearing(): CompassUiState {
+        val lock = lockedBearing ?: return this
+        val target = delta.convert(lock, northMode, heading.magneticDeclination)
+        val current = currentDegrees
+        return copy(
+            lockedBearing = target,
+            bearingDelta = if (target.mode == northMode && current != null) delta(current, target.degrees) else null
+        )
+    }
+
     fun handleIntent(intent: CompassIntent) {
         when (intent) {
-            is CompassIntent.ToggleNorthMode -> {
-                viewModelScope.launch {
-                    preferencesRepository.setNorthMode(intent.mode)
+            is CompassIntent.ToggleNorthMode -> viewModelScope.launch {
+                preferencesRepository.setNorthMode(intent.mode)
+            }
+            is CompassIntent.ToggleCoordinateFormat -> viewModelScope.launch {
+                preferencesRepository.setCoordinateFormat(intent.format)
+            }
+            is CompassIntent.LockDisplayedBearing -> state.update {
+                if (it.currentDegrees == null || it.northMode != intent.mode || it.lockedBearing != null) it
+                else it.copy(lockedBearing = LockedBearing(delta.normalize(intent.degrees), intent.mode)).withBearing()
+            }
+            CompassIntent.ToggleBearingLock -> state.update {
+                if (it.lockedBearing != null) it.copy(lockedBearing = null, bearingDelta = null)
+                else {
+                    val current = it.currentDegrees ?: return@update it
+                    it.copy(lockedBearing = LockedBearing(delta.normalize(current), it.northMode)).withBearing()
                 }
             }
-            is CompassIntent.ToggleCoordinateFormat -> {
-                viewModelScope.launch {
-                    preferencesRepository.setCoordinateFormat(intent.format)
+            CompassIntent.ToggleCalibration -> state.update {
+                it.copy(showCalibration = it.heading.accuracy.hasInterference && !it.showCalibration)
+            }
+            is CompassIntent.PermissionChanged -> {
+                if (state.value.locationPermissionState == intent.state) return
+                if (intent.state != LocationPermissionState.GRANTED) resetLookup()
+                state.update {
+                    val next = it.copy(locationPermissionState = intent.state)
+                    if (intent.state != LocationPermissionState.GRANTED)
+                        next.copy(location = null, place = null, heading = it.heading.withoutLocation())
+                        .withBearing() else next
+                }
+                if (intent.state == LocationPermissionState.GRANTED) {
+                    state.value.location?.let(::updateLocation)
+                    locationSensor.restartLocationUpdates()
                 }
             }
             is CompassIntent.ShareCoordinates -> {
-                // 获取当前状态，生成分享文案并调用系统分享
-                val state = _uiState.value
-                state.location?.let { location ->
-                    val text = buildShareTextUseCase.execute(
-                        location,
-                        state.coordinateFormat,
-                        intent.strings
-                    )
-                    shareText(text)
-                }
+                val current = state.value
+                val location = current.location ?: return
+                shares.trySend(share.execute(location, current.coordinateFormat, intent.strings))
             }
-            // 以下意图由 UI 层直接处理（权限、剪贴板等平台操作）
-            is CompassIntent.CopyCoordinates,
-            is CompassIntent.RequestLocationPermission,
-            is CompassIntent.OpenAppSettings -> { /* UI 层处理 */ }
         }
     }
 
-    // 启动传感器（由 Composable 生命周期触发）
     fun startSensors() {
+        if (running) return
+        running = true
         compassSensor.start()
-        locationSensor.start()
+        if (locationSensor !== compassSensor) locationSensor.start()
     }
 
-    // 停止传感器（由 Composable 生命周期触发）
     fun stopSensors() {
+        if (!running) return
+        running = false
         compassSensor.stop()
-        locationSensor.stop()
+        if (locationSensor !== compassSensor) locationSensor.stop()
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        stopSensors()
-    }
+    override fun onCleared() = stopSensors()
 }

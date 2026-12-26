@@ -2,6 +2,9 @@ package vip.mystery0.pixel.geo.di
 
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import pixelgeo.composeapp.generated.resources.Res
+import vip.mystery0.pixel.geo.data.geocoder.BinaryOfflineGeocoder
+import vip.mystery0.pixel.geo.data.geocoder.OfflineGeocoder
 import vip.mystery0.pixel.geo.data.datastore.createDataStore
 import vip.mystery0.pixel.geo.data.repository.UserPreferencesRepository
 import vip.mystery0.pixel.geo.data.repository.UserPreferencesRepositoryImpl
@@ -21,6 +24,13 @@ val appModule = module {
     single { FormatLocationUseCase() }
     single { BuildShareTextUseCase(get()) }
 
+    single<OfflineGeocoder> {
+        BinaryOfflineGeocoder(
+            loadCounties = { Res.readBytes("files/cn_counties.bin") },
+            loadCities = { Res.readBytes("files/global_cities.bin") }
+        )
+    }
+
     // 表现层 ViewModel
-    viewModel { CompassViewModel(get(), get(), get(), get()) }
+    viewModel { CompassViewModel(get(), get(), get(), get(), offlineGeocoder = get<OfflineGeocoder>()) }
 }
