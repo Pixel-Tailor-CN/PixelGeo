@@ -72,9 +72,7 @@ jobs:
         with:
           name: Pixel Geo ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          body: |
-            ## 下载
-            安装到手机请下载 `.apk` 文件。`.aab` 为开发者归档包。
+          body_path: CHANGELOG.md
           files: |
             apk-output/PixelGeo-${{ github.ref_name }}.apk
             apk-output/PixelGeo-${{ github.ref_name }}.aab
@@ -118,33 +116,29 @@ jobs:
             --json body --jq '.body' > CHANGELOG.md
 
       - name: Prepare localized Google Play release notes
-        id: release-notes
         shell: python3 {0}
         run: |
-          import os
           import re
           from pathlib import Path
 
           changelog = Path("CHANGELOG.md").read_text(encoding="utf-8").strip()
-          has_localized = bool(re.match(r"^(?:【新增】|【修复】|【优化】)", changelog))
-          has_notes = False
-          if has_localized:
-              english = re.search(r"(?m)^【(?:Added|Fixed|Improved)】$", changelog)
-              boundary = english.start() if english else len(changelog)
-              notes = {"zh-CN": changelog[:boundary].strip(), "en-US": changelog[boundary:].strip()}
-              directory = Path("whatsnew")
-              directory.mkdir(exist_ok=True)
-              for language, text in notes.items():
-                  if text:
-                      if len(text) > 500:
-                          raise SystemExit(f"{language} release notes exceed Google Play's 500-character limit.")
-                      (directory / f"whatsnew-{language}").write_text(text, encoding="utf-8")
-                      has_notes = True
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"has_notes={'true' if has_notes else 'false'}\n")
+          english = re.search(r"(?m)^【(?:Added|Fixed|Improved)】$", changelog)
+          boundary = english.start() if english else len(changelog)
+          notes = {"zh-CN": changelog[:boundary].strip(), "en-US": changelog[boundary:].strip()}
+          if not any(notes.values()):
+              raise SystemExit("The GitHub Release has no release notes.")
+          if notes["zh-CN"] and not notes["zh-CN"].startswith(("【新增】", "【修复】", "【优化】")):
+              raise SystemExit("Expected a localized category heading at the start of CHANGELOG.md.")
 
-      - name: Submit production release for Google Play review (with localized notes)
-        if: steps.release-notes.outputs.has_notes == 'true'
+          directory = Path("whatsnew")
+          directory.mkdir()
+          for language, text in notes.items():
+              if text:
+                  if len(text) > 500:
+                      raise SystemExit(f"{language} release notes exceed Google Play's 500-character limit.")
+                  (directory / f"whatsnew-{language}").write_text(text, encoding="utf-8")
+
+      - name: Submit production release for Google Play review
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -152,18 +146,6 @@ jobs:
           releaseFiles: app-release.aab
           releaseName: ${{ github.ref_name }}
           whatsNewDirectory: whatsnew
-          track: production
-          status: completed
-          changesNotSentForReview: 'false'
-
-      - name: Submit production release for Google Play review
-        if: steps.release-notes.outputs.has_notes != 'true'
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: vip.mystery0.pixel.geo
-          releaseFiles: app-release.aab
-          releaseName: ${{ github.ref_name }}
           track: production
           status: completed
           changesNotSentForReview: 'false'
