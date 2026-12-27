@@ -21,8 +21,6 @@ jobs:
         with:
           java-version: 21
           distribution: 'temurin'
-      - name: 设置Android SDK
-        uses: android-actions/setup-android@v3
       - name: 解密签名
         run: |
           echo ${{ secrets.SIGN_KEY_BASE64 }} | base64 --decode > /tmp/key.jks
